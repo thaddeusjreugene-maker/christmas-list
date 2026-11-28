@@ -69,6 +69,8 @@ h2{font-size:28px;margin:72px 0 10px}
 .group{background:var(--card);border-radius:18px;box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
 .ghead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:20px 22px 12px}
 .gname{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.02em}
+.addfor{display:block;width:100%;text-align:left;padding:14px 22px;border-top:1px solid var(--line);color:var(--blue);font-size:15px;font-weight:500}
+.addfor:hover{background:var(--bg)}
 .gmeta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
 .item{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);cursor:pointer}
 .item .title{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis}
@@ -368,6 +370,7 @@ function render(){
           <div class="price">${amt}</div>
           <button class="pill s-${g.status}" data-cycle="${g.id}" title="Tap to change status">${LABEL[g.status]}</button>
         </div>`;}).join("")}
+      ${name!=="Unassigned"?`<button class="addfor" data-for="${esc(name)}">+ Add a gift for ${esc(name)}</button>`:""}
     </section>`;
   }).join("");
 }
@@ -381,6 +384,8 @@ $("#list").onclick = async e=>{
     try{ await save(g); }catch(err){ g.status=prev; render(); alert(err.message); }
     return;
   }
+  const af = e.target.closest("[data-for]");
+  if(af) return openSheet(null, af.dataset.for);
   const it = e.target.closest(".item"); if(it) openSheet(gifts.find(x=>x.id===it.dataset.id));
 };
 $("#q").oninput = render;
@@ -392,10 +397,10 @@ let fStatus = "idea";
 function setStatus(s){ fStatus=s; document.querySelectorAll("#fStatus button").forEach(b=>b.classList.toggle("on",b.dataset.s===s)); }
 document.querySelectorAll("#fStatus button").forEach(b=>b.onclick=()=>setStatus(b.dataset.s));
 
-function openSheet(g){
+function openSheet(g, forPerson=""){
   editing = g || null;
-  $("#sheetTitle").textContent = g ? "Edit gift" : "Add a gift";
-  $("#fPerson").value = g?.person || "";
+  $("#sheetTitle").textContent = g ? "Edit gift" : (forPerson ? `Gift for ${forPerson}` : "Add a gift");
+  $("#fPerson").value = g?.person || forPerson;
   $("#fGift").value = g?.gift || "";
   $("#fBudget").value = g?.budget ?? "";
   $("#fPrice").value = g?.price ?? "";
@@ -404,7 +409,7 @@ function openSheet(g){
   setStatus(g?.status || "idea");
   $("#del").classList.toggle("hidden",!g);
   $("#scrim").classList.add("open");
-  setTimeout(()=>(g?$("#fGift"):$("#fPerson")).focus(),50);
+  setTimeout(()=>((g||forPerson)?$("#fGift"):$("#fPerson")).focus(),50);
 }
 function closeSheet(){ $("#scrim").classList.remove("open"); editing=null; }
 $("#addBtn").onclick=()=>openSheet();
