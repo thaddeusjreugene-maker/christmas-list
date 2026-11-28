@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Christmas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Christmas List</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<style>
+:root{
+  --bg:#f5f5f7; --card:#fff; --text:#1d1d1f; --muted:#6e6e73; --line:rgba(0,0,0,.08);
+  --accent:#c8102e; --accent-soft:rgba(200,16,46,.1); --green:#1f8a4c; --field:#f2f2f4;
+  --idea:#8e8e93; --ordered:#b7791f; --bought:#0a6cd6; --wrapped:#1f8a4c;
+  --radius:16px; --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#98989d;--line:rgba(255,255,255,.1);
+  --accent:#ff453a;--accent-soft:rgba(255,69,58,.15);--green:#32d74b;--field:#2c2c2e;
+  --idea:#98989d;--ordered:#ffd60a;--bought:#64d2ff;--wrapped:#32d74b;--shadow:none}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+.wrap{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 110px)}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}
+.sub{color:var(--muted);font-size:15px;margin-top:4px}
+.who{font-size:14px;color:var(--muted);padding:6px 12px;border-radius:99px;background:var(--card);box-shadow:var(--shadow);white-space:nowrap}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow)}
+.summary{padding:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.stat .k{font-size:13px;color:var(--muted)}
+.stat .v{font-size:24px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.stat .v.neg{color:var(--accent)}
+.bar{grid-column:1/-1;height:8px;background:var(--field);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green);border-radius:99px;transition:width .4s}
+.prog{grid-column:1/-1;display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:-4px}
+.tools{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.search{flex:1 1 220px;background:var(--card);box-shadow:var(--shadow);border:0;border-radius:12px;padding:11px 14px;outline:none}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chip{padding:8px 14px;border-radius:99px;background:var(--card);box-shadow:var(--shadow);font-size:14px;color:var(--muted);white-space:nowrap}
+.chip.on{background:var(--text);color:var(--bg)}
+.group{margin-bottom:14px;overflow:hidden}
+.ghead{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.gname{font-weight:650;font-size:18px}
+.gmeta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .main{flex:1;min-width:0}
+.item .title{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.item.done .title{color:var(--muted)}
+.item .meta{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .meta a{color:var(--bought);text-decoration:none}
+.price{font-variant-numeric:tabular-nums;font-weight:550;text-align:right;white-space:nowrap}
+.price small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.pill{font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;white-space:nowrap;min-width:72px;text-align:center}
+.s-idea{color:var(--idea);background:color-mix(in srgb,var(--idea) 14%,transparent)}
+.s-ordered{color:var(--ordered);background:color-mix(in srgb,var(--ordered) 16%,transparent)}
+.s-bought{color:var(--bought);background:color-mix(in srgb,var(--bought) 14%,transparent)}
+.s-wrapped{color:var(--wrapped);background:color-mix(in srgb,var(--wrapped) 14%,transparent)}
+.empty{text-align:center;color:var(--muted);padding:48px 20px}
+.empty b{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
+.fab{position:fixed;right:max(18px,calc(50% - 362px));bottom:calc(env(safe-area-inset-bottom) + 22px);
+  background:var(--accent);color:#fff;font-weight:600;padding:15px 22px;border-radius:99px;
+  box-shadow:0 6px 20px rgba(200,16,46,.35);font-size:16px}
+.sync{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 30px);font-size:12px;color:var(--muted)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.scrim.open{display:flex}
+@media (min-width:640px){.scrim{align-items:center}}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:92vh;overflow:auto;animation:up .22s ease-out}
+@media (min-width:640px){.sheet{border-radius:20px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet h2{margin:0 0 14px;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+.sheet h2 button{color:var(--muted);font-size:15px;font-weight:400}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+.f{width:100%;background:var(--field);border:0;border-radius:11px;padding:12px 13px;outline:none}
+.f:focus{box-shadow:0 0 0 2px var(--accent-soft)}
+textarea.f{resize:vertical;min-height:70px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--field);border-radius:11px;padding:3px;gap:3px}
+.seg button{padding:9px 4px;border-radius:9px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.actions{display:flex;gap:10px;margin-top:20px}
+.btn{flex:1;padding:14px;border-radius:12px;font-weight:600;background:var(--field)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{flex:0 0 auto;color:var(--accent);background:transparent;padding:14px 10px}
+datalist{display:none}
+/* lock */
+.lock{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.lock .card{padding:28px 22px;width:100%;max-width:380px;text-align:center}
+.lock .tree{font-size:46px}
+.lock h1{font-size:28px;margin:8px 0 4px}
+.lock p{color:var(--muted);margin:0 0 18px;font-size:15px}
+.lock .f{text-align:center;margin-bottom:10px}
+.lock .btn{width:100%}
+.err{color:var(--accent);font-size:14px;min-height:20px;margin-top:8px}
+.names{display:flex;gap:8px;margin-bottom:10px}
+.names button{flex:1;padding:12px;border-radius:11px;background:var(--field)}
+.names button.on{background:var(--text);color:var(--bg);font-weight:600}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- Lock screen -->
+<div id="lock" class="lock hidden">
+  <div class="card">
+    <div class="tree">🎄</div>
+    <h1 id="lockTitle">Christmas List</h1>
+    <p id="lockText">Enter your shared passcode.</p>
+    <div class="names" id="names">
+      <button data-n="Thad">Thad</button><button data-n="Madison">Madison</button>
+    </div>
+    <input id="code" class="f" type="password" placeholder="Passcode" autocomplete="current-password">
+    <input id="code2" class="f hidden" type="password" placeholder="Confirm passcode" autocomplete="new-password">
+    <button id="unlock" class="btn primary">Open list</button>
+    <div class="err" id="lockErr"></div>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app" class="wrap hidden">
+  <header>
+    <div>
+      <h1>Christmas List</h1>
+      <div class="sub" id="countdown"></div>
+    </div>
+    <button class="who" id="whoBtn" title="Switch user"></button>
+  </header>
+
+  <section class="card summary">
+    <div class="stat"><div class="k">Budget</div><div class="v" id="sBudget">$0</div></div>
+    <div class="stat"><div class="k">Spent</div><div class="v" id="sSpent">$0</div></div>
+    <div class="stat"><div class="k">Left</div><div class="v" id="sLeft">$0</div></div>
+    <div class="bar"><i id="sBar" style="width:0"></i></div>
+    <div class="prog"><span id="sDone">0 of 0 gifts bought</span><span id="sToBuy"></span></div>
+  </section>
+
+  <div class="tools">
+    <input id="q" class="search" type="search" placeholder="Search people or gifts">
+    <div class="chips" id="chips">
+      <button class="chip on" data-f="all">All</button>
+      <button class="chip" data-f="tobuy">To buy</button>
+      <button class="chip" data-f="bought">Bought</button>
+      <button class="chip" data-f="wrapped">Wrapped</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<button id="addBtn" class="fab hidden">+ Add gift</button>
+
+<!-- Edit sheet -->
+<div id="scrim" class="scrim">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2><span id="sheetTitle">Add gift</span><button id="cancel">Cancel</button></h2>
+    <label for="fPerson">For</label>
+    <input id="fPerson" class="f" list="people" placeholder="Who is it for?" autocomplete="off">
+    <datalist id="people"></datalist>
+    <label for="fGift">Gift</label>
+    <input id="fGift" class="f" placeholder="What are you getting?">
+    <div class="row2">
+      <div><label for="fBudget">Budget</label><input id="fBudget" class="f" inputmode="decimal" placeholder="$0"></div>
+      <div><label for="fPrice">Price paid</label><input id="fPrice" class="f" inputmode="decimal" placeholder="$0"></div>
+    </div>
+    <label>Status</label>
+    <div class="seg" id="fStatus">
+      <button data-s="idea">Idea</button><button data-s="ordered">Ordered</button>
+      <button data-s="bought">Bought</button><button data-s="wrapped">Wrapped</button>
+    </div>
+    <label for="fStore">Where / link</label>
+    <input id="fStore" class="f" placeholder="Store or paste a link">
+    <label for="fNotes">Notes</label>
+    <textarea id="fNotes" class="f" placeholder="Size, color, order number…"></textarea>
+    <div class="actions">
+      <button id="del" class="btn danger hidden">Delete</button>
+      <button id="save" class="btn primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="sync" class="sync"></div>
+
+<script>
+const SUPABASE_URL = "https://fixqhaewtyddieoimmrv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_q4DRsHwiQPfdMIMgh-lD-g_O_kVURyb";
+const STATUSES = ["idea","ordered","bought","wrapped"];
+const LABEL = {idea:"Idea",ordered:"Ordered",bought:"Bought",wrapped:"Wrapped"};
+
+const $ = s => document.querySelector(s);
+const store = {
+  get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
+  set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},
+  del:k=>{try{localStorage.removeItem(k)}catch(e){}}
+};
+let code = store.get("xmas_code") || "";
+let me = store.get("xmas_me") || "";
+let gifts = [], filter = "all", editing = null, setupMode = false, busy = false;
+
+async function rpc(fn, args={}){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{
+    method:"POST",
+    headers:{"apikey":SUPABASE_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify(args)
+  });
+  const t = await r.text();
+  if(!r.ok){ let m="Something went wrong"; try{m=JSON.parse(t).message||m}catch(e){} throw new Error(m); }
+  return t ? JSON.parse(t) : null;
+}
+
+const money = n => n==null||isNaN(n) ? "" :
+  "$" + Number(n).toLocaleString("en-US",{minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2});
+const num = v => { const x = parseFloat(String(v||"").replace(/[^0-9.\-]/g,"")); return isNaN(x)?null:x; };
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isBought = g => g.status==="bought"||g.status==="wrapped";
+
+/* ---------- lock screen ---------- */
+function pickName(n){ me=n; store.set("xmas_me",n);
+  document.querySelectorAll("#names button").forEach(b=>b.classList.toggle("on",b.dataset.n===n)); }
+document.querySelectorAll("#names button").forEach(b=>b.onclick=()=>pickName(b.dataset.n));
+
+async function showLock(msg=""){
+  $("#app").classList.add("hidden"); $("#addBtn").classList.add("hidden"); $("#lock").classList.remove("hidden");
+  if(me) pickName(me);
+  try{ setupMode = !(await rpc("xmas_is_setup")); }catch(e){ msg = "Can't reach the list. Check your connection."; }
+  $("#lockTitle").textContent = setupMode ? "Set up your list" : "Christmas List";
+  $("#lockText").textContent = setupMode ? "Pick a passcode you and Madison will both use." : "Enter your shared passcode.";
+  $("#code2").classList.toggle("hidden",!setupMode);
+  $("#code").autocomplete = setupMode ? "new-password" : "current-password";
+  $("#unlock").textContent = setupMode ? "Create list" : "Open list";
+  $("#lockErr").textContent = msg;
+  $("#code").focus();
+}
+
+async function unlock(){
+  const c = $("#code").value.trim(); $("#lockErr").textContent="";
+  if(!me) return $("#lockErr").textContent="Tap your name first.";
+  if(!c) return;
+  try{
+    if(setupMode){
+      if(c.length<6) return $("#lockErr").textContent="Use at least 6 characters.";
+      if(c!==$("#code2").value.trim()) return $("#lockErr").textContent="Passcodes don't match.";
+      await rpc("xmas_setup",{p_code:c});
+    }
+    code = c; const ok = await load(true);
+    if(!ok) return $("#lockErr").textContent="Wrong passcode. (Too many tries locks it for 15 minutes.)";
+    store.set("xmas_code",code); $("#code").value=""; $("#code2").value="";
+    openApp();
+  }catch(e){ $("#lockErr").textContent=e.message; }
+}
+$("#unlock").onclick=unlock;
+$("#code").onkeydown=$("#code2").onkeydown=e=>{ if(e.key==="Enter") unlock(); };
+
+function openApp(){
+  $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden"); $("#addBtn").classList.remove("hidden");
+  $("#whoBtn").textContent = me ? `${me} ▾` : "Who?";
+  render();
+}
+$("#whoBtn").onclick=()=>{ if(confirm("Lock the list on this device?")){ store.del("xmas_code"); code=""; showLock(); } };
+
+/* ---------- data ---------- */
+// Returns false only when the passcode is wrong.
+async function load(first=false){
+  if(busy && !first) return true;
+  busy = true;
+  try{
+    if(first && !(await rpc("xmas_check",{p_code:code}))) return false;
+    gifts = (await rpc("xmas_list",{p_code:code})) || [];
+    $("#sync").textContent = "Synced " + new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+    if(!first) render();
+    return true;
+  }catch(e){ if(first) throw e; $("#sync").textContent="Offline — retrying"; return true; }
+  finally{ busy=false; }
+}
+
+async function save(g){
+  const r = await rpc("xmas_save",{p_code:code,p_gift:{...g,updated_by:me}});
+  if(!r || !r.id) { store.del("xmas_code"); return showLock("Passcode changed — sign in again."); }
+  const i = gifts.findIndex(x=>x.id===r.id);
+  if(i>=0) gifts[i]=r; else gifts.push(r);
+  render();
+}
+
+/* ---------- render ---------- */
+function render(){
+  const q = $("#q").value.trim().toLowerCase();
+  const budget = gifts.reduce((s,g)=>s+(+g.budget||0),0);
+  const spent  = gifts.reduce((s,g)=>s+(+g.price||0),0);
+  const done = gifts.filter(isBought).length;
+  $("#sBudget").textContent = money(budget)||"$0";
+  $("#sSpent").textContent = money(spent)||"$0";
+  const left = budget-spent;
+  $("#sLeft").textContent = (left<0?"−":"") + (money(Math.abs(left))||"$0");
+  $("#sLeft").classList.toggle("neg",left<0);
+  $("#sBar").style.width = gifts.length ? (done/gifts.length*100)+"%" : "0";
+  $("#sDone").textContent = `${done} of ${gifts.length} gift${gifts.length===1?"":"s"} bought`;
+  const wrapped = gifts.filter(g=>g.status==="wrapped").length;
+  $("#sToBuy").textContent = wrapped ? `${wrapped} wrapped` : "";
+
+  const people = [...new Set(gifts.map(g=>g.person.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  $("#people").innerHTML = people.map(p=>`<option value="${esc(p)}">`).join("");
+
+  let rows = gifts.filter(g=>{
+    if(filter==="tobuy" && isBought(g)) return false;
+    if(filter==="bought" && g.status!=="bought") return false;
+    if(filter==="wrapped" && g.status!=="wrapped") return false;
+    if(q && !(`${g.person} ${g.gift} ${g.store} ${g.notes}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  if(!gifts.length){
+    $("#list").innerHTML = `<div class="card empty"><b>Nothing on the list yet</b>Tap “Add gift” to start with the first person you're shopping for.</div>`;
+    return;
+  }
+  if(!rows.length){ $("#list").innerHTML = `<div class="card empty">No gifts match.</div>`; return; }
+
+  const groups = {};
+  rows.forEach(g=>{ const k=g.person.trim()||"Unassigned"; (groups[k]=groups[k]||[]).push(g); });
+  $("#list").innerHTML = Object.keys(groups).sort((a,b)=>a.localeCompare(b)).map(name=>{
+    const all = gifts.filter(g=>(g.person.trim()||"Unassigned")===name);
+    const b = all.reduce((s,g)=>s+(+g.budget||0),0), p = all.reduce((s,g)=>s+(+g.price||0),0);
+    const meta = [p?`${money(p)} spent`:"", b?`of ${money(b)}`:""].filter(Boolean).join(" ");
+    return `<section class="card group">
+      <div class="ghead"><span class="gname">${esc(name)}</span><span class="gmeta">${meta}</span></div>
+      ${groups[name].map(g=>{
+        const link = /^https?:\/\//i.test(g.store) ? `<a href="${esc(g.store)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(new URL(g.store).hostname.replace(/^www\./,""))}</a>` : esc(g.store);
+        const sub = [link, esc(g.notes)].filter(Boolean).join(" · ");
+        const amt = g.price!=null ? `${money(g.price)}${g.budget!=null?`<small>of ${money(g.budget)}</small>`:""}`
+                  : (g.budget!=null ? `<small>budget</small>${money(g.budget)}` : "");
+        return `<div class="item ${isBought(g)?"done":""}" data-id="${g.id}">
+          <div class="main"><div class="title">${esc(g.gift)||"<span style='color:var(--muted)'>Gift idea</span>"}</div>${sub?`<div class="meta">${sub}</div>`:""}</div>
+          <div class="price">${amt}</div>
+          <button class="pill s-${g.status}" data-cycle="${g.id}" title="Tap to change status">${LABEL[g.status]}</button>
+        </div>`;}).join("")}
+    </section>`;
+  }).join("");
+}
+
+$("#list").onclick = async e=>{
+  const c = e.target.closest("[data-cycle]");
+  if(c){
+    const g = gifts.find(x=>x.id===c.dataset.cycle);
+    const next = STATUSES[(STATUSES.indexOf(g.status)+1)%STATUSES.length];
+    const prev = g.status; g.status = next; render();
+    try{ await save(g); }catch(err){ g.status=prev; render(); alert(err.message); }
+    return;
+  }
+  const it = e.target.closest(".item"); if(it) openSheet(gifts.find(x=>x.id===it.dataset.id));
+};
+$("#q").oninput = render;
+$("#chips").onclick = e=>{ const b=e.target.closest(".chip"); if(!b) return;
+  filter=b.dataset.f; document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===b)); render(); };
+
+/* ---------- sheet ---------- */
+let fStatus = "idea";
+function setStatus(s){ fStatus=s; document.querySelectorAll("#fStatus button").forEach(b=>b.classList.toggle("on",b.dataset.s===s)); }
+document.querySelectorAll("#fStatus button").forEach(b=>b.onclick=()=>setStatus(b.dataset.s));
+
+function openSheet(g){
+  editing = g || null;
+  $("#sheetTitle").textContent = g ? "Edit gift" : "Add gift";
+  $("#fPerson").value = g?.person || ($("#q").value && !g ? "" : "");
+  $("#fGift").value = g?.gift || "";
+  $("#fBudget").value = g?.budget ?? "";
+  $("#fPrice").value = g?.price ?? "";
+  $("#fStore").value = g?.store || "";
+  $("#fNotes").value = g?.notes || "";
+  setStatus(g?.status || "idea");
+  $("#del").classList.toggle("hidden",!g);
+  $("#scrim").classList.add("open");
+  setTimeout(()=>(g?$("#fGift"):$("#fPerson")).focus(),50);
+}
+function closeSheet(){ $("#scrim").classList.remove("open"); editing=null; }
+$("#addBtn").onclick=()=>openSheet();
+$("#cancel").onclick=closeSheet;
+$("#scrim").onclick=e=>{ if(e.target.id==="scrim") closeSheet(); };
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeSheet(); });
+
+$("#save").onclick = async ()=>{
+  const g = { id:editing?.id||"", person:$("#fPerson").value.trim(), gift:$("#fGift").value.trim(),
+    budget:num($("#fBudget").value), price:num($("#fPrice").value), status:fStatus,
+    store:$("#fStore").value.trim(), notes:$("#fNotes").value.trim() };
+  if(!g.person && !g.gift) return $("#fPerson").focus();
+  if(g.price!=null && fStatus==="idea") g.status="bought";
+  $("#save").disabled=true;
+  try{ await save(g); closeSheet(); }catch(e){ alert(e.message); }
+  finally{ $("#save").disabled=false; }
+};
+$("#del").onclick = async ()=>{
+  if(!editing || !confirm(`Delete “${editing.gift||"this gift"}” for ${editing.person||"no one"}?`)) return;
+  try{ await rpc("xmas_delete",{p_code:code,p_id:editing.id});
+    gifts = gifts.filter(x=>x.id!==editing.id); closeSheet(); render(); }catch(e){ alert(e.message); }
+};
+
+/* ---------- countdown + sync ---------- */
+function countdown(){
+  const now = new Date(), y = now.getMonth()===11 && now.getDate()>25 ? now.getFullYear()+1 : now.getFullYear();
+  const xmas = new Date(y,11,25), d = Math.ceil((xmas - new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
+  $("#countdown").textContent = d===0 ? "Merry Christmas 🎄" : `${d} day${d===1?"":"s"} until Christmas`;
+}
+countdown();
+setInterval(()=>{ if(code && !document.hidden && !$("#scrim").classList.contains("open")) load(); }, 15000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden && code){ countdown(); load(); } });
+
+/* ---------- start ---------- */
+(async()=>{
+  if(code && me){
+    try{ if(await load(true)){ openApp(); return; } }catch(e){}
+  }
+  showLock();
+})();
+</script>
+</body>
+</html>
