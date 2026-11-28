@@ -85,6 +85,14 @@ h2{font-size:28px;margin:72px 0 10px}
 .ptable td.neg{color:var(--bad)}
 .surprise{margin-top:12px;background:var(--blue-soft);color:var(--blue);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:500}
 .ghead[data-person]{cursor:pointer}
+.gleft{display:flex;align-items:center;gap:12px;min-width:0}
+.check{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:transparent;font-size:15px;font-weight:700;line-height:1;transition:background .15s,border-color .15s}
+.check:hover{border-color:var(--lead)}
+.check.on{background:var(--lead);border-color:var(--lead);color:#fff}
+.group.isdone .gname{color:var(--muted)}
+.group.isdone .ghead{padding-bottom:20px}
+.donesum{padding:0 22px 18px 62px;margin-top:-12px;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.showdone{display:block;margin:0 auto 14px;color:var(--blue);font-size:15px;font-weight:500}
 .editp{color:var(--blue);font-weight:500;margin-left:10px}
 .addperson{display:block;margin:6px auto 0;border:1px solid var(--line);background:var(--card);color:var(--blue);border-radius:999px;padding:11px 22px;font-size:16px;font-weight:500}
 .gmeta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
@@ -184,6 +192,8 @@ datalist{display:none}
     <div class="progress">
       <div class="row"><b id="sDone">0 of 0 bought</b><span id="sToBuy"></span></div>
       <div class="track"><div class="fill" id="sBar" style="width:0"></div></div>
+      <div class="row" style="margin:16px 0 10px"><b id="pDone">0 of 0 people done</b><span id="pLeft"></span></div>
+      <div class="track"><div class="fill" id="pBar" style="width:0"></div></div>
     </div>
     <div class="gcard hidden" id="gcard"><table class="ptable" id="gtable"></table></div>
 
@@ -281,7 +291,7 @@ const store = {
 };
 let code = store.get("xmas_code") || "";
 let me = store.get("xmas_me") || "";
-let gifts = [], people = [], filter = "all", grpFilter = null, editing = null, setupMode = false, busy = false;
+let openDone = new Set(), gifts = [], people = [], filter = "all", grpFilter = null, editing = null, setupMode = false, busy = false;
 
 async function rpc(fn, args={}){
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{
@@ -433,6 +443,11 @@ function render(){
   $("#sDone").textContent = `${done} of ${scope.length} gift${scope.length===1?"":"s"} bought`;
   const toBuy = scope.length-done;
   const wrapped = scope.filter(g=>g.status==="wrapped").length;
+  const scopePeople = people.filter(p=>!grpFilter || pgrp(p.name)===grpFilter);
+  const pd = scopePeople.filter(p=>p.done).length;
+  $("#pDone").textContent = `${pd} of ${scopePeople.length} ${scopePeople.length===1?"person":"people"} done`;
+  $("#pLeft").textContent = scopePeople.length-pd ? `${scopePeople.length-pd} to go` : (scopePeople.length ? "All done" : "");
+  $("#pBar").style.width = scopePeople.length ? (pd/scopePeople.length*100)+"%" : "0";
   $("#sToBuy").textContent = [toBuy?`${toBuy} to buy`:"", wrapped?`${wrapped} wrapped`:""].filter(Boolean).join(" · ");
 
   const names = [...new Set(people.map(p=>p.name.trim()).concat(gifts.map(g=>g.person.trim())).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -459,13 +474,19 @@ function render(){
     const k=p.name.trim(); if(!Object.keys(groups).some(x=>key(x)===key(k))) groups[k]=[];
   });
   if(!Object.keys(groups).length){ $("#list").innerHTML = `<div class="empty">No gifts match.</div>`; return; }
-  $("#list").innerHTML = Object.keys(groups).sort((a,b)=>a.localeCompare(b)).map(name=>{
+  const isDone = n => !!(personOf(n)||{}).done;
+  $("#list").innerHTML = Object.keys(groups).sort((a,b)=>(isDone(a)-isDone(b)) || a.localeCompare(b)).map(name=>{
     const all = gifts.filter(g=>key(g.person||"Unassigned")===key(name));
     const pr = personOf(name), tag = pr && (pr.grp||"").trim();
     const b = all.reduce((s,g)=>s+(+g.budget||0),0), p = all.reduce((s,g)=>s+(+g.price||0),0);
     const meta = [p?`${money(p)} spent`:"", b?`of ${money(b)}`:""].filter(Boolean).join(" ");
-    return `<section class="group">
-      <div class="ghead" ${name!=="Unassigned"?`data-person="${esc(name)}" title="Edit ${esc(name)}"`:""}><span class="gname">${esc(name)}${tag?`<span class="gtag">${esc(tag)}</span>`:""}</span><span class="gmeta">${meta||(all.length?"":"No gifts yet")}<span class="editp">Edit</span></span></div>
+    const done = !!(pr && pr.done);
+    const check = pr ? `<button class="check ${done?"on":""}" data-done="${pr.id}" aria-label="${done?"Mark not done":"Mark done"}" title="${done?"Done — tap to undo":"Mark done"}">✓</button>` : "";
+    const head = `<div class="ghead" ${name!=="Unassigned"?`data-person="${esc(name)}" title="Edit ${esc(name)}"`:""}><span class="gleft">${check}<span class="gname">${esc(name)}${tag?`<span class="gtag">${esc(tag)}</span>`:""}</span></span><span class="gmeta">${meta||(all.length?"":"No gifts yet")}<span class="editp">Edit</span></span></div>`;
+    if(done && !openDone.has(key(name))) return `<section class="group isdone">${head}
+      ${all.length?`<div class="donesum" data-expand="${esc(name)}">${esc(all.map(g=>g.gift||"Gift").join(", "))}</div>`:""}</section>`;
+    return `<section class="group ${done?"isdone":""}">
+      ${head}
       ${groups[name].map(g=>{
         const link = /^https?:\/\//i.test(g.store) ? `<a href="${esc(g.store)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(new URL(g.store).hostname.replace(/^www\./,""))}</a>` : esc(g.store);
         const sub = [link, esc(g.notes)].filter(Boolean).join(" · ");
@@ -490,6 +511,16 @@ $("#list").onclick = async e=>{
     try{ await save(g); }catch(err){ g.status=prev; render(); alert(err.message); }
     return;
   }
+  const dn = e.target.closest("[data-done]");
+  if(dn){
+    const p = people.find(x=>x.id===dn.dataset.done); if(!p) return;
+    const prev = p.done; p.done = !p.done; openDone.delete(key(p.name)); render();
+    try{ const r = await rpc("xmas_person_done",{p_name:me,p_code:code,p_id:p.id,p_done:p.done}); if(!r) throw new Error("Sign in again."); Object.assign(p,r); }
+    catch(err){ p.done = prev; render(); alert(err.message); }
+    return;
+  }
+  const ex = e.target.closest("[data-expand]");
+  if(ex){ openDone.add(key(ex.dataset.expand)); return render(); }
   const ph = e.target.closest("[data-person]");
   if(ph) return openPerson(personOf(ph.dataset.person) || {id:"",name:ph.dataset.person,grp:""});
   const af = e.target.closest("[data-for]");
