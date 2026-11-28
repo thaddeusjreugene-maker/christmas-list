@@ -84,6 +84,9 @@ h2{font-size:28px;margin:72px 0 10px}
 .ptable tr.sum td{border-top:2px solid var(--fg);font-weight:700}
 .ptable td.neg{color:var(--bad)}
 .surprise{margin-top:12px;background:var(--blue-soft);color:var(--blue);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:500}
+.ghead[data-person]{cursor:pointer}
+.editp{color:var(--blue);font-weight:500;margin-left:10px}
+.addperson{display:block;margin:6px auto 0;border:1px solid var(--line);background:var(--card);color:var(--blue);border-radius:999px;padding:11px 22px;font-size:16px;font-weight:500}
 .gmeta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
 .item{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:14px 22px;border-top:1px solid var(--line);cursor:pointer}
 .item .title{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis}
@@ -185,7 +188,7 @@ datalist{display:none}
     <div class="gcard hidden" id="gcard"><table class="ptable" id="gtable"></table></div>
 
     <h2>The list</h2>
-    <p class="sub">Tap a gift to edit it. Tap its status to move it along.</p>
+    <p class="sub">Tap a name to set their group. Tap a gift to edit it, or its status to move it along.</p>
     <div class="tools">
       <input id="q" class="search" type="search" placeholder="Search people or gifts">
       <div class="seg" id="chips">
@@ -196,6 +199,7 @@ datalist{display:none}
       </div>
     </div>
     <div id="list"></div>
+    <button class="addperson" id="addPersonBtn">+ Add a person</button>
     <div id="sync" class="sync"></div>
     <footer>Christmas 2026 · Updates every few seconds on both phones</footer>
   </div>
@@ -204,6 +208,23 @@ datalist{display:none}
 <button id="addBtn" class="fab hidden">Add a gift</button>
 
 <!-- Edit sheet -->
+<div id="pscrim" class="scrim">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2><span id="pTitle">Add a person</span><button id="pCancel">Cancel</button></h2>
+    <label class="lbl" for="pName">Name</label>
+    <input id="pName" class="f" placeholder="Who are you shopping for?" autocomplete="off">
+    <div class="surprise hidden" id="pSurprise"></div>
+    <label class="lbl" for="pGroup">Group <span style="font-weight:400;color:var(--muted)">(Family, Kids, Church…)</span></label>
+    <input id="pGroup" class="f" list="grouplist" placeholder="e.g. Family" autocomplete="off">
+    <p class="sub" id="pHint" style="margin:12px 0 0"></p>
+    <div class="actions">
+      <button id="pSave" class="btn">Save</button>
+      <span class="grow"></span>
+      <button id="pDel" class="btn ghost hidden">Remove</button>
+    </div>
+  </div>
+</div>
+
 <div id="scrim" class="scrim">
   <div class="sheet" role="dialog" aria-modal="true">
     <h2><span id="sheetTitle">Add a gift</span><button id="cancel">Cancel</button></h2>
@@ -211,8 +232,8 @@ datalist{display:none}
     <input id="fPerson" class="f" list="people" placeholder="Who is it for?" autocomplete="off">
     <datalist id="people"></datalist>
     <div class="surprise hidden" id="surprise"></div>
-    <label class="lbl" for="fGroup">Group <span style="font-weight:400;color:var(--muted)">(Family, Kids, Church…)</span></label>
-    <input id="fGroup" class="f" list="grouplist" placeholder="e.g. Family" autocomplete="off">
+    <div id="fGroupWrap"><label class="lbl" for="fGroup">Group for this new person <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+    <input id="fGroup" class="f" list="grouplist" placeholder="e.g. Family" autocomplete="off"></div>
     <datalist id="grouplist"></datalist>
     <label class="lbl" for="fGift">Gift</label>
     <input id="fGift" class="f" placeholder="What are you getting?">
@@ -260,7 +281,7 @@ const store = {
 };
 let code = store.get("xmas_code") || "";
 let me = store.get("xmas_me") || "";
-let gifts = [], filter = "all", grpFilter = null, editing = null, setupMode = false, busy = false;
+let gifts = [], people = [], filter = "all", grpFilter = null, editing = null, setupMode = false, busy = false;
 
 async function rpc(fn, args={}){
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{
@@ -354,7 +375,8 @@ async function load(first=false){
   busy = true;
   try{
     if(first){ const r = await rpc("xmas_login",{p_name:me,p_code:code}); if(!r.ok || r.needs_personal) return false; }
-    gifts = (await rpc("xmas_list",{p_name:me,p_code:code})) || [];
+    const [gl, pl] = await Promise.all([rpc("xmas_list",{p_name:me,p_code:code}), rpc("xmas_people_list",{p_name:me,p_code:code})]);
+    gifts = gl || []; people = pl || [];
     $("#sync").textContent = "Synced " + new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
     if(!first) render();
     return true;
@@ -367,15 +389,19 @@ async function save(g){
   if(!r || !r.id) { store.del("xmas_code"); code=""; return showLock("Sign in again."); }
   const i = gifts.findIndex(x=>x.id===r.id);
   if(i>=0) gifts[i]=r; else gifts.push(r);
+  if(r.person && !personOf(r.person)) people = (await rpc("xmas_people_list",{p_name:me,p_code:code})) || people;
   render();
 }
 
 /* ---------- render ---------- */
-const grpOf = g => (g.grp||"").trim() || "No group";
+const key = n => (n||"").trim().toLowerCase();
+const personOf = n => people.find(p=>key(p.name)===key(n));
+const pgrp = n => { const p=personOf(n); return (p&&p.grp||"").trim() || "No group"; };
+const grpOf = g => pgrp(g.person);
 const sum = (a,k) => a.reduce((s,g)=>s+(+g[k]||0),0);
 function render(){
   const q = $("#q").value.trim().toLowerCase();
-  const allGroups = [...new Set(gifts.map(grpOf))].sort((a,b)=>a==="No group"?1:b==="No group"?-1:a.localeCompare(b));
+  const allGroups = [...new Set(gifts.map(grpOf).concat(people.map(p=>pgrp(p.name))))].sort((a,b)=>a==="No group"?1:b==="No group"?-1:a.localeCompare(b));
   if(grpFilter && !allGroups.includes(grpFilter)) grpFilter = null;
   const hasGroups = allGroups.some(x=>x!=="No group");
   const scope = grpFilter ? gifts.filter(g=>grpOf(g)===grpFilter) : gifts;
@@ -409,31 +435,37 @@ function render(){
   const wrapped = scope.filter(g=>g.status==="wrapped").length;
   $("#sToBuy").textContent = [toBuy?`${toBuy} to buy`:"", wrapped?`${wrapped} wrapped`:""].filter(Boolean).join(" · ");
 
-  const people = [...new Set(gifts.map(g=>g.person.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  $("#people").innerHTML = people.map(p=>`<option value="${esc(p)}">`).join("");
+  const names = [...new Set(people.map(p=>p.name.trim()).concat(gifts.map(g=>g.person.trim())).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  $("#people").innerHTML = names.map(p=>`<option value="${esc(p)}">`).join("");
 
   let rows = scope.filter(g=>{
     if(filter==="tobuy" && isBought(g)) return false;
     if(filter==="bought" && g.status!=="bought") return false;
     if(filter==="wrapped" && g.status!=="wrapped") return false;
-    if(q && !(`${g.person} ${g.gift} ${g.store} ${g.notes} ${g.grp||""}`.toLowerCase().includes(q))) return false;
+    if(q && !(`${g.person} ${g.gift} ${g.store} ${g.notes} ${grpOf(g)}`.toLowerCase().includes(q))) return false;
     return true;
   });
 
-  if(!gifts.length){
-    $("#list").innerHTML = `<div class="empty"><b>Nothing on the list yet</b>Tap “Add a gift” to start with the first person you're shopping for.</div>`;
+  if(!gifts.length && !people.length){
+    $("#list").innerHTML = `<div class="empty"><b>Nothing on the list yet</b>Add the people you're shopping for, then their gifts.</div>`;
     return;
   }
-  if(!rows.length){ $("#list").innerHTML = `<div class="empty">No gifts match.</div>`; return; }
-
   const groups = {};
   rows.forEach(g=>{ const k=g.person.trim()||"Unassigned"; (groups[k]=groups[k]||[]).push(g); });
+  // people with nothing matching still show when no status filter or search is narrowing the list
+  if(filter==="all") people.forEach(p=>{
+    if(grpFilter && pgrp(p.name)!==grpFilter) return;
+    if(q && !(`${p.name} ${p.grp}`.toLowerCase().includes(q))) return;
+    const k=p.name.trim(); if(!Object.keys(groups).some(x=>key(x)===key(k))) groups[k]=[];
+  });
+  if(!Object.keys(groups).length){ $("#list").innerHTML = `<div class="empty">No gifts match.</div>`; return; }
   $("#list").innerHTML = Object.keys(groups).sort((a,b)=>a.localeCompare(b)).map(name=>{
-    const all = gifts.filter(g=>(g.person.trim()||"Unassigned")===name);
+    const all = gifts.filter(g=>key(g.person||"Unassigned")===key(name));
+    const pr = personOf(name), tag = pr && (pr.grp||"").trim();
     const b = all.reduce((s,g)=>s+(+g.budget||0),0), p = all.reduce((s,g)=>s+(+g.price||0),0);
     const meta = [p?`${money(p)} spent`:"", b?`of ${money(b)}`:""].filter(Boolean).join(" ");
     return `<section class="group">
-      <div class="ghead"><span class="gname">${esc(name)}${hasGroups&&all[0]&&(all[0].grp||"").trim()?`<span class="gtag">${esc(all[0].grp)}</span>`:""}</span><span class="gmeta">${meta}</span></div>
+      <div class="ghead" ${name!=="Unassigned"?`data-person="${esc(name)}" title="Edit ${esc(name)}"`:""}><span class="gname">${esc(name)}${tag?`<span class="gtag">${esc(tag)}</span>`:""}</span><span class="gmeta">${meta||(all.length?"":"No gifts yet")}<span class="editp">Edit</span></span></div>
       ${groups[name].map(g=>{
         const link = /^https?:\/\//i.test(g.store) ? `<a href="${esc(g.store)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(new URL(g.store).hostname.replace(/^www\./,""))}</a>` : esc(g.store);
         const sub = [link, esc(g.notes)].filter(Boolean).join(" · ");
@@ -458,6 +490,8 @@ $("#list").onclick = async e=>{
     try{ await save(g); }catch(err){ g.status=prev; render(); alert(err.message); }
     return;
   }
+  const ph = e.target.closest("[data-person]");
+  if(ph) return openPerson(personOf(ph.dataset.person) || {id:"",name:ph.dataset.person,grp:""});
   const af = e.target.closest("[data-for]");
   if(af) return openSheet(null, af.dataset.for);
   const it = e.target.closest(".item"); if(it) openSheet(gifts.find(x=>x.id===it.dataset.id));
@@ -477,9 +511,8 @@ function openSheet(g, forPerson=""){
   editing = g || null;
   $("#sheetTitle").textContent = g ? "Edit gift" : (forPerson ? `Gift for ${forPerson}` : "Add a gift");
   $("#fPerson").value = g?.person || forPerson;
-  const who = (g?.person || forPerson).trim().toLowerCase();
-  const known = gifts.find(x=>x.person.trim().toLowerCase()===who && (x.grp||"").trim());
-  $("#fGroup").value = g ? (g.grp||"") : (known ? known.grp : (grpFilter && grpFilter!=="No group" ? grpFilter : ""));
+  $("#fGroup").value = grpFilter && grpFilter!=="No group" ? grpFilter : "";
+  groupFieldToggle();
   $("#fGift").value = g?.gift || "";
   $("#fBudget").value = g?.budget ?? "";
   $("#fPrice").value = g?.price ?? "";
@@ -494,12 +527,12 @@ function openSheet(g, forPerson=""){
 function closeSheet(){ $("#scrim").classList.remove("open"); editing=null; }
 $("#addBtn").onclick=()=>openSheet();
 $("#fPerson").addEventListener("input",surpriseNote);
-$("#fPerson").addEventListener("change",()=>{ surpriseNote(); if($("#fGroup").value) return;
-  const who=$("#fPerson").value.trim().toLowerCase(); const k=gifts.find(x=>x.person.trim().toLowerCase()===who&&(x.grp||"").trim());
-  if(k) $("#fGroup").value=k.grp; });
+function groupFieldToggle(){ const n=$("#fPerson").value.trim(); $("#fGroupWrap").classList.toggle("hidden", !n || !!personOf(n)); }
+$("#fPerson").addEventListener("input",groupFieldToggle);
+$("#fPerson").addEventListener("change",()=>{ surpriseNote(); groupFieldToggle(); });
 $("#cancel").onclick=closeSheet;
 $("#scrim").onclick=e=>{ if(e.target.id==="scrim") closeSheet(); };
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeSheet(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeSheet(); closePerson(); } });
 
 $("#save").onclick = async ()=>{
   const g = { id:editing?.id||"", person:$("#fPerson").value.trim(), gift:$("#fGift").value.trim(),
@@ -517,6 +550,46 @@ $("#del").onclick = async ()=>{
     gifts = gifts.filter(x=>x.id!==editing.id); closeSheet(); render(); }catch(e){ alert(e.message); }
 };
 
+/* ---------- person sheet ---------- */
+let editingP = null;
+function openPerson(p){
+  editingP = p && p.id ? p : null;
+  $("#pTitle").textContent = editingP ? `Edit ${p.name}` : "Add a person";
+  $("#pName").value = p?.name || "";
+  $("#pGroup").value = p ? (p.grp||"") : (grpFilter && grpFilter!=="No group" ? grpFilter : "");
+  const n = editingP ? gifts.filter(g=>key(g.person)===key(p.name)).length : 0;
+  $("#pDel").classList.toggle("hidden", !editingP || n>0);
+  $("#pHint").textContent = editingP ? (n ? `${n} gift${n===1?"":"s"}. Renaming moves them too.` : "No gifts yet.") : "";
+  pSurprise();
+  $("#pscrim").classList.add("open");
+  setTimeout(()=>(editingP?$("#pGroup"):$("#pName")).focus(),50);
+}
+function pSurprise(){
+  const p=key($("#pName").value), other=Object.keys(ALIASES).find(n=>n!==me&&ALIASES[n].includes(p));
+  $("#pSurprise").textContent = other ? `🔒 Hidden from ${other} until they have a gift you can both see.` : "";
+  $("#pSurprise").classList.toggle("hidden",!other);
+}
+$("#pName").addEventListener("input",pSurprise);
+function closePerson(){ $("#pscrim").classList.remove("open"); editingP=null; }
+$("#addPersonBtn").onclick=()=>openPerson(null);
+$("#pCancel").onclick=closePerson;
+$("#pscrim").onclick=e=>{ if(e.target.id==="pscrim") closePerson(); };
+$("#pSave").onclick = async ()=>{
+  const name=$("#pName").value.trim(); if(!name) return $("#pName").focus();
+  $("#pSave").disabled=true;
+  try{
+    const r = await rpc("xmas_save_person",{p_name:me,p_code:code,p_person:{id:editingP?.id||"",name,grp:$("#pGroup").value.trim()}});
+    if(!r){ store.del("xmas_code"); code=""; closePerson(); return showLock("Sign in again."); }
+    closePerson(); await load();
+  }catch(e){ alert(e.message); }
+  finally{ $("#pSave").disabled=false; }
+};
+$("#pDel").onclick = async ()=>{
+  if(!editingP || !confirm(`Remove ${editingP.name} from the list?`)) return;
+  try{ await rpc("xmas_delete_person",{p_name:me,p_code:code,p_id:editingP.id}); closePerson(); await load(); }
+  catch(e){ alert(e.message); }
+};
+
 /* ---------- countdown + sync ---------- */
 function countdown(){
   const now = new Date(), y = now.getMonth()===11 && now.getDate()>25 ? now.getFullYear()+1 : now.getFullYear();
@@ -524,7 +597,7 @@ function countdown(){
   $("#countdown").textContent = d===0 ? "Merry Christmas" : `${d} day${d===1?"":"s"} until Christmas`;
 }
 countdown();
-setInterval(()=>{ if(code && !document.hidden && !$("#scrim").classList.contains("open")) load(); }, 15000);
+setInterval(()=>{ if(code && !document.hidden && !$("#scrim").classList.contains("open") && !$("#pscrim").classList.contains("open")) load(); }, 15000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && code){ countdown(); load(); } });
 
 /* ---------- start ---------- */
